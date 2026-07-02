@@ -9,6 +9,7 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { ThemeProvider, THEME_SCRIPT } from "@/lib/theme-context";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -67,10 +68,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Registrá ingresos y gastos personales con resúmenes y reportes." },
       { name: "twitter:title", content: "Control de Finanzas" },
       { name: "twitter:description", content: "Registrá ingresos y gastos personales con resúmenes y reportes." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2d862402-35b8-4318-a2f2-8c73addefd86/id-preview-85aa9a5c--a8ded9ae-c4ca-4c27-aac9-49493a2f1760.lovable.app-1782433439216.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2d862402-35b8-4318-a2f2-8c73addefd86/id-preview-85aa9a5c--a8ded9ae-c4ca-4c27-aac9-49493a2f1760.lovable.app-1782433439216.png" },
+      { property: "og:url", content: "https://finanzas.azlab.ar" },
+      { property: "og:image", content: "https://finanzas.azlab.ar/og-image.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { name: "twitter:image", content: "https://finanzas.azlab.ar/og-image.png" },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
+      { name: "og:site_name", content: "AZLAB Finanzas" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -88,7 +93,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
-      <head><HeadContent /></head>
+      <head>
+        <HeadContent />
+        {/* Anti-FOUC: apply theme class before paint */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         {children}
         <Scripts />
@@ -187,9 +196,11 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <AuthGate />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <AuthGate />
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

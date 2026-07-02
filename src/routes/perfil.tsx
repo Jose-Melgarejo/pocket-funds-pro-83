@@ -19,8 +19,9 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Plus, Pencil, Trash2, ChevronDown, ChevronUp, LogOut, User, KeyRound, Wallet, Tag } from "lucide-react";
+import { Plus, Pencil, Trash2, ChevronDown, ChevronUp, LogOut, User, KeyRound, Wallet, Tag, Sun, Moon, Monitor } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/lib/theme-context";
 
 export const Route = createFileRoute("/perfil")({ component: PerfilPage });
 
@@ -553,10 +554,43 @@ function EntitySheet({ open, onClose, title, initial, onSave, loading }: {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+const THEME_OPTIONS = [
+  { value: "light" as const, label: "Claro", icon: Sun },
+  { value: "dark" as const, label: "Oscuro", icon: Moon },
+  { value: "system" as const, label: "Sistema", icon: Monitor },
+];
+
+function AppearanceSection() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm space-y-3">
+      <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Apariencia</h2>
+      <div className="grid grid-cols-3 gap-2">
+        {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
+          <button
+            key={value}
+            onClick={() => setTheme(value)}
+            className={cn(
+              "flex flex-col items-center gap-1.5 rounded-xl border py-3 px-2 text-sm font-medium transition-colors",
+              theme === value
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
+            )}
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function PerfilPage() {
   return (
     <div className="space-y-6 pb-4">
       <UserCard />
+      <AppearanceSection />
       <EntitiesSection />
     </div>
   );
