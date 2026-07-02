@@ -19,7 +19,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Plus, Pencil, Trash2, ChevronDown, ChevronUp, LogOut, User, KeyRound, Wallet, Tag, Sun, Moon, Monitor } from "lucide-react";
+import { Plus, Pencil, Trash2, ChevronDown, ChevronUp, LogOut, User, KeyRound, Wallet, Tag, Sun, Moon, Monitor, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/theme-context";
 
@@ -71,6 +71,8 @@ function UserCard() {
   const navigate = useNavigate();
   const [editingName, setEditingName] = useState(false);
   const [editingPass, setEditingPass] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteConfirmEmail, setDeleteConfirmEmail] = useState("");
   const [name, setName] = useState(user?.user_metadata?.full_name ?? "");
   const [newPass, setNewPass] = useState("");
   const [loading, setLoading] = useState(false);
@@ -104,6 +106,28 @@ function UserCard() {
   const handleSignOut = async () => {
     await signOut();
     navigate({ to: "/login" });
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmEmail.trim().toLowerCase() !== user?.email?.toLowerCase()) {
+      toast.error("El email no coincide");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await supabase.functions.invoke("delete-account", {
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      });
+      if (res.error) throw new Error(res.error.message);
+      await signOut();
+      navigate({ to: "/login" });
+      toast.success("Cuenta eliminada");
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Error al eliminar cuenta";
+      toast.error(msg);
+      setLoading(false);
+    }
   };
 
   return (
@@ -144,6 +168,13 @@ function UserCard() {
           <LogOut className="h-4 w-4 shrink-0" />
           <span>Cerrar sesión</span>
         </button>
+        <button
+          onClick={() => { setDeleteConfirmEmail(""); setDeletingAccount(true); }}
+          className="flex w-full items-center gap-3 px-5 py-3.5 text-sm text-destructive/70 hover:bg-destructive/5 hover:text-destructive transition-colors"
+        >
+          <TriangleAlert className="h-4 w-4 shrink-0" />
+          <span>Eliminar cuenta</span>
+        </button>
       </div>
 
       {/* Edit name sheet */}
@@ -172,6 +203,45 @@ function UserCard() {
           <Button onClick={savePass} disabled={loading} className="w-full h-12">
             {loading ? "Guardando…" : "Cambiar contraseña"}
           </Button>
+        </div>
+      </BottomSheet>
+
+      {/* Delete account sheet */}
+      <BottomSheet open={deletingAccount} onClose={() => !loading && setDeletingAccount(false)} title="Eliminar cuenta">
+        <div className="space-y-4">
+          <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-4 space-y-1">
+            <p className="text-sm font-semibold text-destructive">Esta acción es irreversible</p>
+            <p className="text-xs text-destructive/80">
+              Se eliminarán permanentemente tu cuenta, entidades, billeteras, categorías y todos los movimientos registrados.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Escribí tu email para confirmar</Label>
+            <Input
+              type="email"
+              value={deleteConfirmEmail}
+              onChange={(e) => setDeleteConfirmEmail(e.target.value)}
+              placeholder={user?.email ?? "tu@email.com"}
+              className="h-12"
+              autoComplete="off"
+            />
+            <p className="text-xs text-muted-foreground">Ingresá <span className="font-medium text-foreground">{user?.email}</span> para continuar</p>
+          </div>
+          <Button
+            variant="destructive"
+            onClick={handleDeleteAccount}
+            disabled={loading || deleteConfirmEmail.trim().toLowerCase() !== user?.email?.toLowerCase()}
+            className="w-full h-12"
+          >
+            {loading ? "Eliminando…" : "Eliminar mi cuenta definitivamente"}
+          </Button>
+          <button
+            onClick={() => setDeletingAccount(false)}
+            disabled={loading}
+            className="w-full text-center text-sm text-muted-foreground hover:text-foreground py-2"
+          >
+            Cancelar
+          </button>
         </div>
       </BottomSheet>
     </div>
