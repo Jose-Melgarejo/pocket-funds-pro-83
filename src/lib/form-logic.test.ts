@@ -1,7 +1,13 @@
 /// <reference types="node" />
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { kindForTab, moverKinds, rankCategoriesByUse, tabForKind } from "./form-logic.ts";
+import {
+  isHiddenAutoRetiro,
+  kindForTab,
+  moverKinds,
+  rankCategoriesByUse,
+  tabForKind,
+} from "./form-logic.ts";
 
 test("Gasto usa el tipo correcto según la entidad", () => {
   assert.equal(kindForTab("gasto", "personal"), "gasto_personal");
@@ -48,4 +54,15 @@ test("Categorías más usadas primero, empates en el orden original", () => {
     "d",
   ]);
   assert.deepEqual(rankCategoriesByUse(ids, []), ids);
+});
+
+test("El retiro automático se oculta solo en la entidad que lo recibe", () => {
+  const retiro = { group_id: "g1", kind: "retiro_negocio", to_entity_id: "personal" };
+  assert.equal(isHiddenAutoRetiro(retiro, "personal"), true);
+  assert.equal(isHiddenAutoRetiro(retiro, "negocio"), false);
+  assert.equal(isHiddenAutoRetiro({ ...retiro, group_id: null }, "personal"), false);
+  assert.equal(
+    isHiddenAutoRetiro({ group_id: "g1", kind: "gasto_personal", to_entity_id: null }, "personal"),
+    false,
+  );
 });

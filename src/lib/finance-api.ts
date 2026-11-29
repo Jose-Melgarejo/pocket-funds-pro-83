@@ -12,17 +12,20 @@ export function kindToType(kind: MovementKind): MovementType {
 }
 
 export const KIND_LABELS: Record<MovementKind, string> = {
-  ingreso_personal:  "Ingreso",
-  gasto_personal:    "Gasto",
-  gasto_negocio:     "Gasto negocio",
-  retiro_negocio:    "Retiro / Sueldo",
-  transferencia:     "Transferencia",
-  pago_tarjeta:      "Pago tarjeta",
-  ahorro_inversion:  "Ahorro / inversión",
+  ingreso_personal: "Ingreso",
+  gasto_personal: "Gasto",
+  gasto_negocio: "Gasto negocio",
+  retiro_negocio: "Retiro / Sueldo",
+  transferencia: "Transferencia",
+  pago_tarjeta: "Pago tarjeta",
+  ahorro_inversion: "Ahorro / inversión",
 };
 
 export const KIND_GROUPS_PERSONAL: { label: string; kinds: MovementKind[] }[] = [
-  { label: "Movimientos", kinds: ["ingreso_personal", "gasto_personal", "pago_tarjeta", "ahorro_inversion"] },
+  {
+    label: "Movimientos",
+    kinds: ["ingreso_personal", "gasto_personal", "pago_tarjeta", "ahorro_inversion"],
+  },
   { label: "Desde negocio", kinds: ["retiro_negocio"] },
 ];
 
@@ -71,6 +74,8 @@ export interface Movement {
   to_account_id: string | null;
   entity_id: string | null;
   to_entity_id: string | null;
+  /** Movimientos cargados juntos (gasto personal + retiro automático del negocio). */
+  group_id: string | null;
   is_planned: boolean;
   amount: number;
   notes: string | null;
@@ -87,7 +92,11 @@ export interface MovementWithRefs extends Movement {
 // ─── Formatters ───────────────────────────────────────────────────────────────
 
 export const fmtMoney = (n: number) =>
-  new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n || 0);
+  new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    maximumFractionDigits: 0,
+  }).format(n || 0);
 
 export const fmtDate = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
@@ -119,12 +128,19 @@ export async function listEntities(): Promise<Entity[]> {
   return data as Entity[];
 }
 
-export async function createEntity(input: { name: string; type: "personal" | "business"; color: string }) {
+export async function createEntity(input: {
+  name: string;
+  type: "personal" | "business";
+  color: string;
+}) {
   const { error } = await supabase.from("entities").insert(input);
   if (error) throw error;
 }
 
-export async function updateEntity(id: string, input: Partial<Pick<Entity, "name" | "type" | "color" | "active" | "sort_order">>) {
+export async function updateEntity(
+  id: string,
+  input: Partial<Pick<Entity, "name" | "type" | "color" | "active" | "sort_order">>,
+) {
   const { error } = await supabase.from("entities").update(input).eq("id", id);
   if (error) throw error;
 }
@@ -137,17 +153,28 @@ export async function deleteEntity(id: string) {
 // ─── Accounts ─────────────────────────────────────────────────────────────────
 
 export async function listAccounts(): Promise<Account[]> {
-  const { data, error } = await supabase.from("accounts").select("*").eq("active", true).order("name");
+  const { data, error } = await supabase
+    .from("accounts")
+    .select("*")
+    .eq("active", true)
+    .order("name");
   if (error) throw error;
   return data as Account[];
 }
 
-export async function createAccount(input: { name: string; type: "personal" | "business"; entity_id?: string | null }) {
+export async function createAccount(input: {
+  name: string;
+  type: "personal" | "business";
+  entity_id?: string | null;
+}) {
   const { error } = await supabase.from("accounts").insert(input);
   if (error) throw error;
 }
 
-export async function updateAccount(id: string, input: Partial<Pick<Account, "name" | "type" | "entity_id" | "active">>) {
+export async function updateAccount(
+  id: string,
+  input: Partial<Pick<Account, "name" | "type" | "entity_id" | "active">>,
+) {
   const { error } = await supabase.from("accounts").update(input).eq("id", id);
   if (error) throw error;
 }
@@ -176,12 +203,19 @@ export async function listCategoriesForEntity(entityId: string): Promise<Categor
   return data as Category[];
 }
 
-export async function createCategory(input: { name: string; suggested_type: "income" | "expense" | "both"; entity_id?: string | null }) {
+export async function createCategory(input: {
+  name: string;
+  suggested_type: "income" | "expense" | "both";
+  entity_id?: string | null;
+}) {
   const { error } = await supabase.from("categories").insert(input);
   if (error) throw error;
 }
 
-export async function updateCategory(id: string, input: Partial<Pick<Category, "name" | "suggested_type" | "active">>) {
+export async function updateCategory(
+  id: string,
+  input: Partial<Pick<Category, "name" | "suggested_type" | "active">>,
+) {
   const { error } = await supabase.from("categories").update(input).eq("id", id);
   if (error) throw error;
 }
@@ -193,7 +227,8 @@ export async function deleteCategory(id: string) {
 
 // ─── Movements ────────────────────────────────────────────────────────────────
 
-const MOVEMENT_SELECT = "*, category:categories(*), account:accounts!account_id(*), entity:entities!entity_id(*), to_entity:entities!to_entity_id(*)";
+const MOVEMENT_SELECT =
+  "*, category:categories(*), account:accounts!account_id(*), entity:entities!entity_id(*), to_entity:entities!to_entity_id(*)";
 
 export async function listMovements(filters?: {
   from?: string;
@@ -219,7 +254,8 @@ export async function listMovements(filters?: {
   }
   if (filters?.type && filters.type !== "all") q = q.eq("type", filters.type);
   if (filters?.kind && filters.kind !== "all") q = q.eq("kind", filters.kind);
-  if (filters?.categoryId && filters.categoryId !== "all") q = q.eq("category_id", filters.categoryId);
+  if (filters?.categoryId && filters.categoryId !== "all")
+    q = q.eq("category_id", filters.categoryId);
   if (filters?.accountId && filters.accountId !== "all") q = q.eq("account_id", filters.accountId);
   if (filters?.search) q = q.ilike("description", `%${filters.search}%`);
 
@@ -245,12 +281,58 @@ export async function createMovement(input: {
   if (error) throw error;
 }
 
-export async function updateMovement(id: string, input: Partial<Omit<Movement, "id" | "created_at">>) {
+export async function updateMovement(
+  id: string,
+  input: Partial<Omit<Movement, "id" | "created_at">>,
+) {
   const { error } = await supabase.from("movements").update(input).eq("id", id);
   if (error) throw error;
 }
 
-export async function deleteMovement(id: string) {
-  const { error } = await supabase.from("movements").delete().eq("id", id);
+/** Borra un movimiento. Si está atado a otro (gasto + retiro automático), borra los dos. */
+export async function deleteMovement(id: string, groupId?: string | null) {
+  const q = supabase.from("movements").delete();
+  const { error } = groupId ? await q.eq("group_id", groupId) : await q.eq("id", id);
   if (error) throw error;
+}
+
+/**
+ * Guarda un gasto personal pagado (o que estaba pagado) con la billetera de un negocio.
+ * La base crea/actualiza en una sola operación el gasto y el retiro del negocio a Personal.
+ * Si la billetera ya no es de un negocio, borra el retiro y desata el gasto.
+ */
+export async function saveGastoPersonal(input: {
+  id?: string | null;
+  personalEntityId: string;
+  date: string;
+  amount: number;
+  categoryId: string;
+  accountId: string | null;
+  description: string | null;
+  notes: string | null;
+}): Promise<string> {
+  const { data, error } = await supabase.rpc("guardar_gasto_personal", {
+    p_id: input.id ?? null,
+    p_personal_entity_id: input.personalEntityId,
+    p_date: input.date,
+    p_amount: input.amount,
+    p_category_id: input.categoryId,
+    p_account_id: input.accountId,
+    p_description: input.description,
+    p_notes: input.notes,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+/** El gasto personal de un grupo (para editar el par desde el retiro automático). */
+export async function getGroupExpense(groupId: string): Promise<MovementWithRefs | null> {
+  const { data, error } = await supabase
+    .from("movements")
+    .select(MOVEMENT_SELECT)
+    .eq("group_id", groupId)
+    .eq("kind", "gasto_personal")
+    .maybeSingle();
+  if (error) throw error;
+  return (data as MovementWithRefs | null) ?? null;
 }
