@@ -56,3 +56,14 @@ export function rankCategoriesByUse(
 
 /** Cuántas categorías se muestran como botones antes de "Ver todas". */
 export const TOP_CATEGORIES = 6;
+
+/**
+ * El retiro automático de un gasto pagado con la billetera de un negocio no se lista
+ * en la entidad que lo recibe (Personal): ahí ya se ve el gasto. Sigue sumando en los totales.
+ */
+export function isHiddenAutoRetiro(
+  m: { group_id?: string | null; kind: MovementKind | string | null; to_entity_id: string | null },
+  entityId: string,
+): boolean {
+  return !!m.group_id && m.kind === "retiro_negocio" && m.to_entity_id === entityId;
+}

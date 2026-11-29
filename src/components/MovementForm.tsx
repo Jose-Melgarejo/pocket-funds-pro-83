@@ -5,6 +5,8 @@ import { ArrowLeftRight, ChevronDown, Minus, Plus } from "lucide-react";
 import {
   createMovement,
   fmtDate,
+  getGroupExpense,
+  saveGastoPersonal,
   kindToType,
   listAccounts,
   listCategories,
@@ -96,7 +98,32 @@ interface Props {
   submitLabel?: string;
 }
 
-export function MovementForm({
+/**
+ * Si se abre para editar el retiro automático de un gasto pagado con la billetera de un negocio,
+ * se edita el gasto (el retiro se actualiza solo).
+ */
+export function MovementForm(props: Props) {
+  const isAutoRetiro = !!props.initial?.group_id && props.initial.kind === "retiro_negocio";
+  const groupId = props.initial?.group_id ?? "";
+  const { data: gasto, isLoading } = useQuery({
+    queryKey: ["movements", "grupo", groupId],
+    queryFn: () => getGroupExpense(groupId),
+    enabled: isAutoRetiro,
+  });
+  if (!isAutoRetiro) return <MovementFormInner {...props} />;
+  if (isLoading) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+  return (
+    <div className="space-y-3">
+      <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
+        Este retiro se creó solo al cargar un gasto personal pagado con la billetera del negocio.
+        Editás el gasto y el retiro se actualiza solo.
+      </p>
+      <MovementFormInner {...props} initial={gasto ?? props.initial} />
+    </div>
+  );
+}
+
+function MovementFormInner({
   initial,
   defaultEntityId,
   onSaved,
@@ -204,11 +231,25 @@ export function MovementForm({
 
   // Billeteras: en un retiro, las de la entidad que recibe; si no, las de la entidad de origen
   const accountEntityId = kind === "retiro_negocio" ? destId : originId;
-  const activeAccounts = accounts.filter((a) => {
+  const ownAccounts = accounts.filter((a) => {
     if (!a.active) return false;
     if (!accountEntityId || !a.entity_id) return true;
     return a.entity_id === accountEntityId;
   });
+  // Gasto personal: también se puede pagar con la billetera de un negocio
+  const personalGasto = tab === "gasto" && baseType === "personal";
+  const businessIds = new Set(entities.filter((e) => e.type === "business").map((e) => e.id));
+  const businessAccounts = personalGasto
+    ? accounts.filter((a) => a.active && !!a.entity_id && businessIds.has(a.entity_id))
+    : [];
+  const activeAccounts = [...ownAccounts, ...businessAccounts];
+  const selectedAccount = accounts.find((a) => a.id === accountId);
+  const payingBusiness =
+    personalGasto && selectedAccount?.entity_id && businessIds.has(selectedAccount.entity_id)
+      ? entities.find((e) => e.id === selectedAccount.entity_id)
+      : undefined;
+  // Un gasto que ya está atado a un retiro se guarda siempre por la función de la base
+  const isGrouped = !!initial?.group_id;
 
   // Proponer la última billetera usada en esa entidad (solo al cargar uno nuevo)
   useEffect(() => {
@@ -254,12 +295,29 @@ export function MovementForm({
         amount: num,
         notes: notes.trim() || null,
       };
-      if (initial) await updateMovement(initial.id, payload);
+      if (personalGasto && (payingBusiness || isGrouped)) {
+        await saveGastoPersonal({
+          id: initial?.id ?? null,
+          personalEntityId: baseId,
+          date,
+          amount: num,
+          categoryId,
+          accountId: accountId || null,
+          description: payload.description,
+          notes: payload.notes,
+        });
+      } else if (initial) await updateMovement(initial.id, payload);
       else await createMovement(payload);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["movements"] });
-      toast.success(initial ? "Movimiento actualizado" : "Movimiento registrado");
+      toast.success(
+        payingBusiness && !initial
+          ? `Gasto registrado, con su retiro de ${payingBusiness.name}`
+          : initial
+            ? "Movimiento actualizado"
+            : "Movimiento registrado",
+      );
       if (accountEntityId) saveLastAccount(accountEntityId, accountId);
       if (!initial) {
         setDescription("");
@@ -298,7 +356,8 @@ export function MovementForm({
         <div className="space-y-2">
           <button
             type="button"
-            onClick={() => setChangingEntity((v) => !v)}
+            onClick={() => !isGrouped && setChangingEntity((v) => !v)}
+            disabled={isGrouped}
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
           >
             Cargando en
@@ -341,9 +400,11 @@ export function MovementForm({
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
+            disabled={isGrouped && id !== tab}
             className={cn(
               "flex items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-1 py-2.5 text-[13px] font-semibold transition active:scale-95",
               tab === id ? active : chipOff,
+              isGrouped && id !== tab && "opacity-40",
             )}
           >
             <Icon className="h-4 w-4 shrink-0" />
@@ -480,7 +541,7 @@ export function MovementForm({
                 : "¿Con qué pagaste?"}
           </Label>
           <div className="flex flex-wrap gap-2">
-            {activeAccounts.map((a) => (
+            {ownAccounts.map((a) => (
               <button
                 key={a.id}
                 type="button"
@@ -492,6 +553,39 @@ export function MovementForm({
               </button>
             ))}
           </div>
+          {businessAccounts.length > 0 && (
+            <>
+              <p className="pt-2 text-xs text-muted-foreground">Billeteras de tus negocios</p>
+              <div className="flex flex-wrap gap-2">
+                {businessAccounts.map((a) => {
+                  const biz = entities.find((e) => e.id === a.entity_id);
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      aria-pressed={accountId === a.id}
+                      onClick={() => setAccountId(accountId === a.id ? "" : a.id)}
+                      className={cn(chip, accountId === a.id ? chipOn : chipOff)}
+                    >
+                      {a.name}
+                      {biz && <span className="font-normal opacity-75"> · {biz.name}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          {payingBusiness && (
+            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              También se registra un retiro de {payingBusiness.name} a {base?.name} por el mismo
+              monto. En el negocio cuenta como retiro, no como gasto.
+            </p>
+          )}
+          {isGrouped && !payingBusiness && (
+            <p className="text-xs text-muted-foreground">
+              Al guardar con esta billetera se borra el retiro automático del negocio.
+            </p>
+          )}
         </div>
       )}
 

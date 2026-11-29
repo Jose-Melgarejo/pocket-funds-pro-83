@@ -27,6 +27,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { ArrowDownCircle, ArrowUpCircle, Pencil, Search, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MovementForm } from "@/components/MovementForm";
+import { isHiddenAutoRetiro } from "@/lib/form-logic";
 
 export const Route = createFileRoute("/movimientos")({ component: MovimientosPage });
 
@@ -68,10 +69,15 @@ function MovimientosPage() {
     }
     return { i, g, balance: i - g };
   }, [movs, activeEntityId]);
+  // Lista: el retiro automático de un gasto pagado con un negocio no se repite en Personal.
+  // Los totales de arriba sí lo cuentan.
+  const visibleMovs = activeEntityId
+    ? movs.filter((m) => !isHiddenAutoRetiro(m, activeEntityId))
+    : movs;
   const hasInternos = totals.balance !== totals.i - totals.g;
 
   const del = useMutation({
-    mutationFn: (id: string) => deleteMovement(id),
+    mutationFn: (m: MovementWithRefs) => deleteMovement(m.id, m.group_id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["movements"] });
       toast.success("Movimiento eliminado");
@@ -143,11 +149,11 @@ function MovimientosPage() {
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
         {isLoading ? (
           <div className="p-6 text-center text-sm text-muted-foreground">Cargando…</div>
-        ) : movs.length === 0 ? (
+        ) : visibleMovs.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted-foreground">Sin resultados</div>
         ) : (
           <ul className="divide-y divide-border">
-            {movs.map((m) => {
+            {visibleMovs.map((m) => {
               const amt = activeEntityId ? amountForEntity(m, activeEntityId) : (m.type === "income" ? m.amount : -m.amount);
               const isIncoming = amt >= 0;
               const isInterOut = activeEntityId && m.entity_id === activeEntityId && !!m.to_entity_id;
@@ -209,11 +215,15 @@ function MovimientosPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar movimiento?</AlertDialogTitle>
-            <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+            <AlertDialogDescription>
+              {toDelete?.group_id
+                ? "Este gasto se pagó con la billetera de un negocio: se borran el gasto y su retiro automático. Esta acción no se puede deshacer."
+                : "Esta acción no se puede deshacer."}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => toDelete && del.mutate(toDelete.id)}>Eliminar</AlertDialogAction>
+            <AlertDialogAction onClick={() => toDelete && del.mutate(toDelete)}>Eliminar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

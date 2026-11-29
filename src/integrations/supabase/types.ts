@@ -144,6 +144,7 @@ export type Database = {
           date: string
           description: string | null
           entity_id: string | null
+          group_id: string | null
           id: string
           is_planned: boolean
           kind: string | null
@@ -162,6 +163,7 @@ export type Database = {
           date?: string
           description?: string | null
           entity_id?: string | null
+          group_id?: string | null
           id?: string
           is_planned?: boolean
           kind?: string | null
@@ -180,6 +182,7 @@ export type Database = {
           date?: string
           description?: string | null
           entity_id?: string | null
+          group_id?: string | null
           id?: string
           is_planned?: boolean
           kind?: string | null
@@ -233,7 +236,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      guardar_gasto_personal: {
+        Args: {
+          p_id: string | null
+          p_personal_entity_id: string
+          p_date: string
+          p_amount: number
+          p_category_id: string
+          p_account_id: string | null
+          p_description: string | null
+          p_notes: string | null
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

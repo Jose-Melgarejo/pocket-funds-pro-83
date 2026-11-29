@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { isHiddenAutoRetiro } from "@/lib/form-logic";
 import { useQuery } from "@tanstack/react-query";
 import {
   listMovements, listEntities, monthRange, fmtMoney, fmtDate,
@@ -134,7 +135,10 @@ function Dashboard() {
             </div>
           ) : (
             <ul className="divide-y divide-border">
-              {movs.slice(0, 6).map((m) => {
+              {movs
+                .filter((m) => !isHiddenAutoRetiro(m, activeId))
+                .slice(0, 6)
+                .map((m) => {
                 const amt = displayAmount(m);
                 const isIncoming = m.to_entity_id === activeId && m.entity_id !== activeId;
                 const isOutgoing = m.entity_id === activeId && !!m.to_entity_id;
