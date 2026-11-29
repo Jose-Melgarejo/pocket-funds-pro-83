@@ -6,11 +6,14 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+// Generado desde el proyecto de producción el 2026-11-29 (supabase gen types).
+// Único ajuste manual: `user_id` es opcional en Insert porque lo completa el trigger
+// `set_user_id` (y el DEFAULT auth.uid() de la migración de endurecimiento).
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.15"
   }
   public: {
     Tables: {
@@ -18,53 +21,117 @@ export type Database = {
         Row: {
           active: boolean
           created_at: string
+          entity_id: string | null
           id: string
           name: string
           type: string
           updated_at: string
+          user_id: string
         }
         Insert: {
           active?: boolean
           created_at?: string
+          entity_id?: string | null
           id?: string
           name: string
           type?: string
           updated_at?: string
+          user_id?: string
         }
         Update: {
           active?: boolean
           created_at?: string
+          entity_id?: string | null
           id?: string
           name?: string
           type?: string
           updated_at?: string
+          user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "accounts_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       categories: {
         Row: {
           active: boolean
           created_at: string
+          entity_id: string | null
           id: string
           name: string
           suggested_type: string
           updated_at: string
+          user_id: string
         }
         Insert: {
           active?: boolean
           created_at?: string
+          entity_id?: string | null
           id?: string
           name: string
           suggested_type?: string
           updated_at?: string
+          user_id?: string
         }
         Update: {
           active?: boolean
           created_at?: string
+          entity_id?: string | null
           id?: string
           name?: string
           suggested_type?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categories_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entities: {
+        Row: {
+          active: boolean
+          color: string
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          color?: string
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          active?: boolean
+          color?: string
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          type?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -76,13 +143,16 @@ export type Database = {
           created_at: string
           date: string
           description: string | null
+          entity_id: string | null
           id: string
           is_planned: boolean
           kind: string | null
           notes: string | null
           to_account_id: string | null
+          to_entity_id: string | null
           type: string
           updated_at: string
+          user_id: string
         }
         Insert: {
           account_id?: string | null
@@ -91,13 +161,16 @@ export type Database = {
           created_at?: string
           date?: string
           description?: string | null
+          entity_id?: string | null
           id?: string
           is_planned?: boolean
           kind?: string | null
           notes?: string | null
           to_account_id?: string | null
+          to_entity_id?: string | null
           type: string
           updated_at?: string
+          user_id?: string
         }
         Update: {
           account_id?: string | null
@@ -106,20 +179,51 @@ export type Database = {
           created_at?: string
           date?: string
           description?: string | null
+          entity_id?: string | null
           id?: string
           is_planned?: boolean
           kind?: string | null
           notes?: string | null
           to_account_id?: string | null
+          to_entity_id?: string | null
           type?: string
           updated_at?: string
+          user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "movements_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "movements_category_id_fkey"
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movements_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movements_to_account_id_fkey"
+            columns: ["to_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movements_to_entity_id_fkey"
+            columns: ["to_entity_id"]
+            isOneToOne: false
+            referencedRelation: "entities"
             referencedColumns: ["id"]
           },
         ]
