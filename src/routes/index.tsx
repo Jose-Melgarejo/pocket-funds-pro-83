@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { isHiddenAutoRetiro } from "@/lib/form-logic";
 import { useQuery } from "@tanstack/react-query";
 import {
-  listMovements, listEntities, monthRange, fmtMoney, fmtDate,
+  listMovements, ingresosVisibles, listEntities, monthRange, fmtMoney, fmtDate,
   computeStats, amountForEntity, KIND_LABELS,
   type MovementKind, type Entity,
 } from "@/lib/finance-api";
@@ -34,8 +34,10 @@ function Dashboard() {
   });
 
   const stats = computeStats(movs, activeId);
+  const isPersonal = activeEntity?.type === "personal";
+  // En Personal, lo recibido de los negocios ya se muestra dentro de Ingresos
   const internos = [
-    { label: "Recibido de otras entidades", value: stats.transferencias_recibidas, sign: 1 },
+    { label: "Recibido de otras entidades", value: isPersonal ? 0 : stats.transferencias_recibidas, sign: 1 },
     { label: "Retiros y transferencias enviadas", value: stats.transferencias_enviadas, sign: -1 },
     { label: "Pagos de tarjeta", value: stats.pagos_tarjeta, sign: -1 },
     { label: "Ahorro / inversión", value: stats.ahorro_inversion, sign: -1 },
@@ -80,7 +82,12 @@ function Dashboard() {
             <TrendingUp className="h-4 w-4" />
             <span className="text-xs font-medium">Ingresos</span>
           </div>
-          <p className="mt-2 text-xl font-bold tabular-nums">{fmtMoney(stats.ingresos)}</p>
+          <p className="mt-2 text-xl font-bold tabular-nums">{fmtMoney(ingresosVisibles(stats, activeEntity?.type))}</p>
+          {isPersonal && stats.transferencias_recibidas > 0 && (
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Incluye {fmtMoney(stats.transferencias_recibidas)} de tus negocios
+            </p>
+          )}
         </div>
         <div className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-soft)]">
           <div className="flex items-center gap-2 text-expense">

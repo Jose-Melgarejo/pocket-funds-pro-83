@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import {
   deleteMovement,
   fmtDate,
+  ingresosVisibles,
+  listEntities,
   fmtMoney,
   listAccounts,
   listCategories,
@@ -48,6 +50,7 @@ function MovimientosPage() {
     queryFn: () => listCategories(activeEntityId ?? undefined),
   });
   const { data: accounts = [] } = useQuery({ queryKey: ["accounts"], queryFn: listAccounts });
+  const { data: entities = [] } = useQuery({ queryKey: ["entities"], queryFn: listEntities });
   const { data: movs = [], isLoading } = useQuery({
     queryKey: ["movements", { type, categoryId, accountId, from, to, search, entityId: activeEntityId }],
     queryFn: () => listMovements({
@@ -60,7 +63,13 @@ function MovimientosPage() {
   const totals = useMemo(() => {
     if (activeEntityId) {
       const s = computeStats(movs, activeEntityId);
-      return { i: s.ingresos, g: s.gastos, balance: s.balance, r: s.transferencias_recibidas };
+      const type = entities.find((e) => e.id === activeEntityId)?.type;
+      return {
+        i: ingresosVisibles(s, type),
+        g: s.gastos,
+        balance: s.balance,
+        r: type === "personal" ? s.transferencias_recibidas : 0,
+      };
     }
     let i = 0, g = 0;
     for (const m of movs) {
@@ -68,7 +77,7 @@ function MovimientosPage() {
       else g += m.amount;
     }
     return { i, g, balance: i - g, r: 0 };
-  }, [movs, activeEntityId]);
+  }, [movs, activeEntityId, entities]);
   // Lista: el retiro automático de un gasto pagado con un negocio no se repite en Personal.
   // Los totales de arriba sí lo cuentan.
   const visibleMovs = activeEntityId
@@ -150,10 +159,10 @@ function MovimientosPage() {
         <Stat label="Gastos" value={fmtMoney(totals.g)} className="text-expense" />
         <Stat label="Balance" value={fmtMoney(totals.balance)} className={totals.balance >= 0 ? "text-income" : "text-expense"} />
       </div>
-      {hasInternos && (
+      {(hasInternos || totals.r > 0) && (
         <p className="-mt-2 text-center text-[11px] text-muted-foreground">
           {totals.r > 0
-            ? `Recibiste ${fmtMoney(totals.r)} de tus negocios (retiros). Eso no suma en Ingresos, pero sí en el Balance.`
+            ? `Ingresos incluye ${fmtMoney(totals.r)} que recibiste de tus negocios (retiros).`
             : "El balance incluye retiros, transferencias, tarjeta y ahorro, que no suman en Ingresos ni Gastos."}
         </p>
       )}

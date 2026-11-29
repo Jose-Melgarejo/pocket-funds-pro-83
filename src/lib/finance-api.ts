@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { MovementKind, MovementType } from "./finance-logic";
 
 export type { MovementKind, MovementType, EntityStats, Bucket } from "./finance-logic";
-export { amountForEntity, computeStats, classifyForEntity } from "./finance-logic";
+export { amountForEntity, computeStats, classifyForEntity, ingresosVisibles } from "./finance-logic";
 
 export function kindToType(kind: MovementKind): MovementType {
   return kind === "ingreso_personal" ? "income" : "expense";
