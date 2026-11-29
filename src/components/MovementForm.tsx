@@ -273,7 +273,7 @@ export function MovementForm({ initial, defaultEntityId, onSaved, onSavedAndNew,
           </div>
           {toEntityId && (
             <p className="text-xs text-muted-foreground">
-              Aparece como gasto en {entities.find(e => e.id === entityId)?.name} e ingreso en {entities.find(e => e.id === toEntityId)?.name}
+              Sale de {entities.find(e => e.id === entityId)?.name} y entra en {entities.find(e => e.id === toEntityId)?.name}. No suma como gasto ni como ingreso.
             </p>
           )}
         </div>

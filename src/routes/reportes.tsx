@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { listMovements, fmtMoney, amountForEntity } from "@/lib/finance-api";
+import { listMovements, fmtMoney, computeStats, classifyForEntity, type MovementWithRefs } from "@/lib/finance-api";
 import { useEntity } from "@/lib/entity-context";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -30,6 +30,11 @@ function buildMonths() {
   return arr;
 }
 
+// Solo gastos reales/operativos: sin retiros, transferencias, tarjeta ni ahorro.
+function isGasto(m: MovementWithRefs, entityId: string | null) {
+  return entityId ? classifyForEntity(m, entityId) === "gasto" : m.type === "expense";
+}
+
 const palette = ["#10b981", "#ef4444", "#3b82f6", "#f59e0b", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316"];
 
 function ReportesPage() {
@@ -45,10 +50,13 @@ function ReportesPage() {
   const monthly = useMemo(() => {
     return months.map((m) => {
       const inM = movs.filter((mv) => mv.date >= m.from && mv.date <= m.to);
+      if (activeEntityId) {
+        const s = computeStats(inM, activeEntityId);
+        return { label: m.label, ingresos: s.ingresos, gastos: s.gastos, balance: s.balance };
+      }
       let ingresos = 0, gastos = 0;
       for (const x of inM) {
-        const amt = activeEntityId ? amountForEntity(x, activeEntityId) : (x.type === "income" ? x.amount : -x.amount);
-        if (amt >= 0) ingresos += amt; else gastos += Math.abs(amt);
+        if (x.type === "income") ingresos += x.amount; else gastos += x.amount;
       }
       return { label: m.label, ingresos, gastos, balance: ingresos - gastos };
     });
@@ -61,10 +69,9 @@ function ReportesPage() {
   const byCategory = useMemo(() => {
     const map = new Map<string, number>();
     for (const m of monthMovs) {
-      const amt = activeEntityId ? amountForEntity(m, activeEntityId) : (m.type === "income" ? m.amount : -m.amount);
-      if (amt < 0) {
+      if (isGasto(m, activeEntityId)) {
         const k = m.category?.name ?? "Sin categoría";
-        map.set(k, (map.get(k) ?? 0) + Math.abs(amt));
+        map.set(k, (map.get(k) ?? 0) + m.amount);
       }
     }
     return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
@@ -78,10 +85,9 @@ function ReportesPage() {
     const byDay = new Map<string, number>();
     let totalGasto = 0;
     for (const m of monthMovs) {
-      const amt = activeEntityId ? amountForEntity(m, activeEntityId) : (m.type === "income" ? m.amount : -m.amount);
-      if (amt < 0) {
-        totalGasto += Math.abs(amt);
-        byDay.set(m.date, (byDay.get(m.date) ?? 0) + Math.abs(amt));
+      if (isGasto(m, activeEntityId)) {
+        totalGasto += m.amount;
+        byDay.set(m.date, (byDay.get(m.date) ?? 0) + m.amount);
       }
     }
     let topDay: { date: string; amount: number } | null = null;
@@ -89,7 +95,7 @@ function ReportesPage() {
       if (!topDay || amount > topDay.amount) topDay = { date, amount };
     });
     return { promedio: totalGasto / daysElapsed, topDay: topDay as { date: string; amount: number } | null };
-  }, [monthMovs]);
+  }, [monthMovs, activeEntityId]);
 
   return (
     <div className="space-y-5">

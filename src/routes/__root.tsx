@@ -186,7 +186,9 @@ function AuthGate() {
   if (!user && !publicRoutes.includes(pathname)) return null;
 
   return publicRoutes.includes(pathname) ? <Outlet /> : (
-    <EntityProvider>
+    // `key` por usuario: al cambiar de cuenta se descarta el estado de la UI
+    // (entidad activa, filtros, formularios) de la sesión anterior.
+    <EntityProvider key={user?.id}>
       <AppFrame />
     </EntityProvider>
   );

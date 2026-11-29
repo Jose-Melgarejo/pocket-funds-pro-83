@@ -11,6 +11,7 @@ import {
   listCategories,
   listMovements,
   amountForEntity,
+  computeStats,
   KIND_LABELS,
   type MovementKind,
   type MovementType,
@@ -56,14 +57,18 @@ function MovimientosPage() {
   });
 
   const totals = useMemo(() => {
+    if (activeEntityId) {
+      const s = computeStats(movs, activeEntityId);
+      return { i: s.ingresos, g: s.gastos, balance: s.balance };
+    }
     let i = 0, g = 0;
     for (const m of movs) {
-      const amt = activeEntityId ? amountForEntity(m, activeEntityId) : (m.type === "income" ? m.amount : -m.amount);
-      if (amt >= 0) i += amt;
-      else g += Math.abs(amt);
+      if (m.type === "income") i += m.amount;
+      else g += m.amount;
     }
     return { i, g, balance: i - g };
   }, [movs, activeEntityId]);
+  const hasInternos = totals.balance !== totals.i - totals.g;
 
   const del = useMutation({
     mutationFn: (id: string) => deleteMovement(id),
@@ -128,6 +133,11 @@ function MovimientosPage() {
         <Stat label="Gastos" value={fmtMoney(totals.g)} className="text-expense" />
         <Stat label="Balance" value={fmtMoney(totals.balance)} className={totals.balance >= 0 ? "text-income" : "text-expense"} />
       </div>
+      {hasInternos && (
+        <p className="-mt-2 text-center text-[11px] text-muted-foreground">
+          El balance incluye retiros, transferencias, tarjeta y ahorro, que no suman en Ingresos ni Gastos.
+        </p>
+      )}
 
       {/* List */}
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
