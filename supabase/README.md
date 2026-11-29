@@ -42,3 +42,35 @@ Alternativa sin CLI: pegar `20261129130100_endurecimiento.sql` en el SQL Editor.
 `src/integrations/supabase/types.ts` se generó desde producción el 2026-11-29. Para regenerarlo:
 `supabase gen types typescript --project-id guiodzpmmdofzqawfpte > src/integrations/supabase/types.ts`
 (y volver a dejar `user_id` opcional en `Insert`).
+
+## Backups
+
+El plan Free de Supabase no garantiza restauración, así que hay un backup propio:
+`.github/workflows/backup-semanal.yml` corre los lunes a las 03:00 (hora de Argentina) y se
+puede correr a mano desde Actions > Backup semanal > Run workflow. Hace un `pg_dump` de los
+esquemas `public`, `auth` y `supabase_migrations`, lo cifra con AES256 y lo guarda como artifact
+durante 90 días. El repo es público: sin `BACKUP_PASSPHRASE` el archivo no se puede abrir.
+
+### Configuración (una sola vez)
+
+En GitHub, Settings > Secrets and variables > Actions > New repository secret:
+
+- `SUPABASE_DB_URL`: en Supabase, Connect > Session pooler (puerto 5432). Tiene la forma
+  `postgresql://postgres.guiodzpmmdofzqawfpte:<contraseña>@aws-0-<región>.pooler.supabase.com:5432/postgres`.
+  La conexión directa no sirve: en Free es solo IPv6 y GitHub Actions no tiene IPv6.
+- `BACKUP_PASSPHRASE`: una contraseña larga. Guardala en tu gestor de contraseñas: sin ella no
+  hay forma de abrir los backups.
+
+### Restaurar
+
+```sh
+gpg --decrypt finanzas-AAAA-MM-DD.dump.gpg > finanzas.dump
+pg_restore --list finanzas.dump | head          # ver qué contiene
+
+# En un proyecto nuevo de Supabase (ya trae el esquema auth):
+pg_restore --no-owner --no-privileges --data-only --schema=auth -d "$NUEVA_DB_URL" finanzas.dump
+pg_restore --no-owner --no-privileges --schema=public --schema=supabase_migrations -d "$NUEVA_DB_URL" finanzas.dump
+```
+
+Después de restaurar, volver a aplicar los permisos con `20261129130100_endurecimiento.sql`
+(el dump no incluye privilegios) y probar con `npm run check:rls` si es un proyecto de prueba.
