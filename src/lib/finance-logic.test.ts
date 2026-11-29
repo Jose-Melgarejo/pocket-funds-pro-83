@@ -1,7 +1,12 @@
 /// <reference types="node" />
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amountForEntity, computeStats, type MovementLike } from "./finance-logic.ts";
+import {
+  amountForEntity,
+  computeStats,
+  ingresosVisibles,
+  type MovementLike,
+} from "./finance-logic.ts";
 
 const PERSONAL = "personal";
 const IFIX = "ifixcell";
@@ -113,4 +118,17 @@ test("amountForEntity y computeStats dan el mismo balance", () => {
     const sum = movs.reduce((acc, m) => acc + amountForEntity(m, e), 0);
     assert.equal(sum, computeStats(movs, e).balance);
   }
+});
+
+test("En Personal los retiros recibidos se muestran como ingresos; en un negocio no", () => {
+  const movs = [
+    mov({ type: "expense", kind: "retiro_negocio", amount: 1000, entity_id: TC_MG, to_entity_id: PERSONAL }),
+    mov({ type: "expense", kind: "gasto_personal", amount: 300, entity_id: PERSONAL }),
+  ];
+  const p = computeStats(movs, PERSONAL);
+  assert.equal(ingresosVisibles(p, "personal"), 1000);
+  assert.equal(p.balance, 700); // el balance no cambia
+  const b = computeStats(movs, TC_MG);
+  assert.equal(ingresosVisibles(b, "business"), 0);
+  assert.equal(b.gastos, 0); // el retiro no es gasto del negocio
 });

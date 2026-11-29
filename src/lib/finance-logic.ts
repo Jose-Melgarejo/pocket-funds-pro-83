@@ -123,3 +123,15 @@ export function computeStats(movs: MovementLike[], entityId: string): EntityStat
     s.ahorro_inversion;
   return s;
 }
+
+/**
+ * Ingresos que se muestran en pantalla. En una entidad personal, lo que llega de los
+ * negocios propios (retiros/sueldo) es el ingreso real de la persona, así que se suma.
+ * En un negocio, lo recibido de otra entidad propia no es un ingreso. No cambia el balance.
+ */
+export function ingresosVisibles(
+  s: Pick<EntityStats, "ingresos" | "transferencias_recibidas">,
+  entityType: "personal" | "business" | undefined,
+): number {
+  return entityType === "personal" ? s.ingresos + s.transferencias_recibidas : s.ingresos;
+}

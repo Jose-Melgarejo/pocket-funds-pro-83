@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import {
   deleteMovement,
   fmtDate,
+  ingresosVisibles,
+  listEntities,
   fmtMoney,
   listAccounts,
   listCategories,
@@ -48,6 +50,7 @@ function MovimientosPage() {
     queryFn: () => listCategories(activeEntityId ?? undefined),
   });
   const { data: accounts = [] } = useQuery({ queryKey: ["accounts"], queryFn: listAccounts });
+  const { data: entities = [] } = useQuery({ queryKey: ["entities"], queryFn: listEntities });
   const { data: movs = [], isLoading } = useQuery({
     queryKey: ["movements", { type, categoryId, accountId, from, to, search, entityId: activeEntityId }],
     queryFn: () => listMovements({
@@ -60,15 +63,21 @@ function MovimientosPage() {
   const totals = useMemo(() => {
     if (activeEntityId) {
       const s = computeStats(movs, activeEntityId);
-      return { i: s.ingresos, g: s.gastos, balance: s.balance };
+      const type = entities.find((e) => e.id === activeEntityId)?.type;
+      return {
+        i: ingresosVisibles(s, type),
+        g: s.gastos,
+        balance: s.balance,
+        r: type === "personal" ? s.transferencias_recibidas : 0,
+      };
     }
     let i = 0, g = 0;
     for (const m of movs) {
       if (m.type === "income") i += m.amount;
       else g += m.amount;
     }
-    return { i, g, balance: i - g };
-  }, [movs, activeEntityId]);
+    return { i, g, balance: i - g, r: 0 };
+  }, [movs, activeEntityId, entities]);
   // Lista: el retiro automático de un gasto pagado con un negocio no se repite en Personal.
   // Los totales de arriba sí lo cuentan.
   const visibleMovs = activeEntityId
@@ -128,20 +137,33 @@ function MovimientosPage() {
             </SelectContent>
           </Select>
           <div className="col-span-1" />
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="text-sm" />
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="text-sm" />
+          <label className="space-y-1">
+            <span className="block px-1 text-[11px] uppercase tracking-wider text-muted-foreground">Desde</span>
+            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="text-sm" />
+          </label>
+          <label className="space-y-1">
+            <span className="block px-1 text-[11px] uppercase tracking-wider text-muted-foreground">Hasta</span>
+            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="text-sm" />
+          </label>
         </div>
       </div>
 
       {/* Totals */}
+      <p className="text-center text-[11px] text-muted-foreground">
+        {from || to
+          ? `Totales ${from ? `desde ${fmtDate(from)}` : ""}${from && to ? " " : ""}${to ? `hasta ${fmtDate(to)}` : ""}`
+          : "Totales de todo el historial. Usá Desde y Hasta para ver un período."}
+      </p>
       <div className="grid grid-cols-3 gap-2 text-center">
         <Stat label="Ingresos" value={fmtMoney(totals.i)} className="text-income" />
         <Stat label="Gastos" value={fmtMoney(totals.g)} className="text-expense" />
         <Stat label="Balance" value={fmtMoney(totals.balance)} className={totals.balance >= 0 ? "text-income" : "text-expense"} />
       </div>
-      {hasInternos && (
+      {(hasInternos || totals.r > 0) && (
         <p className="-mt-2 text-center text-[11px] text-muted-foreground">
-          El balance incluye retiros, transferencias, tarjeta y ahorro, que no suman en Ingresos ni Gastos.
+          {totals.r > 0
+            ? `Ingresos incluye ${fmtMoney(totals.r)} que recibiste de tus negocios (retiros).`
+            : "El balance incluye retiros, transferencias, tarjeta y ahorro, que no suman en Ingresos ni Gastos."}
         </p>
       )}
 
@@ -173,7 +195,7 @@ function MovimientosPage() {
                       : m.to_entity_id && !isInterOut
                       ? `De ${m.entity?.name ?? "otra entidad"}`
                       : kindLabel(m)}
-                    {m.account && <> · {m.account.name}</>}
+                    {m.account ? <> · {m.account.name}</> : !m.to_entity_id && <> · Sin billetera</>}
                     {" · "}{fmtDate(m.date)}
                   </p>
                 </div>

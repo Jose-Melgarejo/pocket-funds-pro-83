@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { listMovements, fmtMoney, computeStats, classifyForEntity, type MovementWithRefs } from "@/lib/finance-api";
+import { listMovements, listEntities, ingresosVisibles, fmtMoney, computeStats, classifyForEntity, type MovementWithRefs } from "@/lib/finance-api";
 import { useEntity } from "@/lib/entity-context";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -42,6 +42,8 @@ function ReportesPage() {
   const [months] = useState(buildMonths);
   const first = months[0].from;
   const last = months[months.length - 1].to;
+  const { data: entities = [] } = useQuery({ queryKey: ["entities"], queryFn: listEntities });
+  const entityType = entities.find((e) => e.id === activeEntityId)?.type;
   const { data: movs = [] } = useQuery({
     queryKey: ["movements", { reportFrom: first, reportTo: last, entityId: activeEntityId }],
     queryFn: () => listMovements({ from: first, to: last, entityId: activeEntityId ?? undefined }),
@@ -52,7 +54,7 @@ function ReportesPage() {
       const inM = movs.filter((mv) => mv.date >= m.from && mv.date <= m.to);
       if (activeEntityId) {
         const s = computeStats(inM, activeEntityId);
-        return { label: m.label, ingresos: s.ingresos, gastos: s.gastos, balance: s.balance };
+        return { label: m.label, ingresos: ingresosVisibles(s, entityType), gastos: s.gastos, balance: s.balance };
       }
       let ingresos = 0, gastos = 0;
       for (const x of inM) {
@@ -60,7 +62,7 @@ function ReportesPage() {
       }
       return { label: m.label, ingresos, gastos, balance: ingresos - gastos };
     });
-  }, [months, movs, activeEntityId]);
+  }, [months, movs, activeEntityId, entityType]);
 
   const currentFrom = months[months.length - 1].from;
   const currentTo = months[months.length - 1].to;
