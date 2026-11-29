@@ -60,14 +60,14 @@ function MovimientosPage() {
   const totals = useMemo(() => {
     if (activeEntityId) {
       const s = computeStats(movs, activeEntityId);
-      return { i: s.ingresos, g: s.gastos, balance: s.balance };
+      return { i: s.ingresos, g: s.gastos, balance: s.balance, r: s.transferencias_recibidas };
     }
     let i = 0, g = 0;
     for (const m of movs) {
       if (m.type === "income") i += m.amount;
       else g += m.amount;
     }
-    return { i, g, balance: i - g };
+    return { i, g, balance: i - g, r: 0 };
   }, [movs, activeEntityId]);
   // Lista: el retiro automático de un gasto pagado con un negocio no se repite en Personal.
   // Los totales de arriba sí lo cuentan.
@@ -128,12 +128,23 @@ function MovimientosPage() {
             </SelectContent>
           </Select>
           <div className="col-span-1" />
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="text-sm" />
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="text-sm" />
+          <label className="space-y-1">
+            <span className="block px-1 text-[11px] uppercase tracking-wider text-muted-foreground">Desde</span>
+            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="text-sm" />
+          </label>
+          <label className="space-y-1">
+            <span className="block px-1 text-[11px] uppercase tracking-wider text-muted-foreground">Hasta</span>
+            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="text-sm" />
+          </label>
         </div>
       </div>
 
       {/* Totals */}
+      <p className="text-center text-[11px] text-muted-foreground">
+        {from || to
+          ? `Totales ${from ? `desde ${fmtDate(from)}` : ""}${from && to ? " " : ""}${to ? `hasta ${fmtDate(to)}` : ""}`
+          : "Totales de todo el historial. Usá Desde y Hasta para ver un período."}
+      </p>
       <div className="grid grid-cols-3 gap-2 text-center">
         <Stat label="Ingresos" value={fmtMoney(totals.i)} className="text-income" />
         <Stat label="Gastos" value={fmtMoney(totals.g)} className="text-expense" />
@@ -141,7 +152,9 @@ function MovimientosPage() {
       </div>
       {hasInternos && (
         <p className="-mt-2 text-center text-[11px] text-muted-foreground">
-          El balance incluye retiros, transferencias, tarjeta y ahorro, que no suman en Ingresos ni Gastos.
+          {totals.r > 0
+            ? `Recibiste ${fmtMoney(totals.r)} de tus negocios (retiros). Eso no suma en Ingresos, pero sí en el Balance.`
+            : "El balance incluye retiros, transferencias, tarjeta y ahorro, que no suman en Ingresos ni Gastos."}
         </p>
       )}
 
@@ -173,7 +186,7 @@ function MovimientosPage() {
                       : m.to_entity_id && !isInterOut
                       ? `De ${m.entity?.name ?? "otra entidad"}`
                       : kindLabel(m)}
-                    {m.account && <> · {m.account.name}</>}
+                    {m.account ? <> · {m.account.name}</> : !m.to_entity_id && <> · Sin billetera</>}
                     {" · "}{fmtDate(m.date)}
                   </p>
                 </div>
