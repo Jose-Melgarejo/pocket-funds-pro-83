@@ -33,6 +33,12 @@ function Dashboard() {
   });
 
   const stats = computeStats(movs, activeId);
+  const internos = [
+    { label: "Recibido de otras entidades", value: stats.transferencias_recibidas, sign: 1 },
+    { label: "Retiros y transferencias enviadas", value: stats.transferencias_enviadas, sign: -1 },
+    { label: "Pagos de tarjeta", value: stats.pagos_tarjeta, sign: -1 },
+    { label: "Ahorro / inversión", value: stats.ahorro_inversion, sign: -1 },
+  ].filter((row) => row.value > 0);
   const monthName = new Date().toLocaleDateString("es-AR", { month: "long", year: "numeric" });
 
   const kindLabel = (m: (typeof movs)[0]) => {
@@ -63,20 +69,10 @@ function Dashboard() {
         </p>
         <div className="mt-4 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-white/15 px-2 py-1">{movs.length} movimientos</span>
-          {stats.transferencias_recibidas > 0 && (
-            <span className="rounded-full bg-white/15 px-2 py-1">
-              Recibido de otras entidades: {fmtMoney(stats.transferencias_recibidas)}
-            </span>
-          )}
-          {stats.transferencias_enviadas > 0 && (
-            <span className="rounded-full bg-white/15 px-2 py-1">
-              Enviado a otras entidades: {fmtMoney(stats.transferencias_enviadas)}
-            </span>
-          )}
         </div>
       </section>
 
-      {/* Ingresos / Gastos */}
+      {/* Ingresos / Gastos (externos y operativos, sin movimientos internos) */}
       <section className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-soft)]">
           <div className="flex items-center gap-2 text-income">
@@ -93,6 +89,26 @@ function Dashboard() {
           <p className="mt-2 text-xl font-bold tabular-nums">{fmtMoney(stats.gastos)}</p>
         </div>
       </section>
+
+      {/* Movimientos internos: no son ingresos ni gastos, pero mueven el balance */}
+      {internos.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-soft)]">
+          <div className="mb-2 flex items-center gap-2 text-muted-foreground">
+            <ArrowRightLeft className="h-4 w-4" />
+            <span className="text-xs font-medium">Movimientos internos</span>
+          </div>
+          <ul className="space-y-1.5 text-sm">
+            {internos.map((row) => (
+              <li key={row.label} className="flex items-center justify-between">
+                <span className="text-muted-foreground">{row.label}</span>
+                <span className={cn("font-semibold tabular-nums", row.sign > 0 ? "text-income" : "text-expense")}>
+                  {row.sign > 0 ? "+" : "−"}{fmtMoney(row.value)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* CTA */}
       <Link
