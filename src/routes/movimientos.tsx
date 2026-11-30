@@ -30,6 +30,7 @@ import { ArrowDownCircle, ArrowUpCircle, Pencil, Search, Trash2 } from "lucide-r
 import { cn } from "@/lib/utils";
 import { MovementForm } from "@/components/MovementForm";
 import { isHiddenAutoRetiro } from "@/lib/form-logic";
+import { PERIODOS, nombreDePeriodo, rangoDePeriodo, type Periodo } from "@/lib/periodo";
 
 export const Route = createFileRoute("/movimientos")({ component: MovimientosPage });
 
@@ -39,8 +40,13 @@ function MovimientosPage() {
   const [type, setType] = useState<MovementType | "all">("all");
   const [categoryId, setCategoryId] = useState<string>("all");
   const [accountId, setAccountId] = useState<string>("all");
-  const [from, setFrom] = useState<string>("");
-  const [to, setTo] = useState<string>("");
+  // Por defecto se ve el mes en curso. "Personalizado" usa las fechas Desde/Hasta.
+  const [periodo, setPeriodo] = useState<Periodo>("mes");
+  const [customFrom, setCustomFrom] = useState<string>("");
+  const [customTo, setCustomTo] = useState<string>("");
+  const rango = rangoDePeriodo(periodo);
+  const from = periodo === "personalizado" ? customFrom : rango?.from ?? "";
+  const to = periodo === "personalizado" ? customTo : rango?.to ?? "";
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<MovementWithRefs | null>(null);
   const [toDelete, setToDelete] = useState<MovementWithRefs | null>(null);
@@ -136,23 +142,53 @@ function MovimientosPage() {
               {accounts.map((a) => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}
             </SelectContent>
           </Select>
-          <div className="col-span-1" />
-          <label className="space-y-1">
-            <span className="block px-1 text-[11px] uppercase tracking-wider text-muted-foreground">Desde</span>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="text-sm" />
-          </label>
-          <label className="space-y-1">
-            <span className="block px-1 text-[11px] uppercase tracking-wider text-muted-foreground">Hasta</span>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="text-sm" />
-          </label>
         </div>
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Período">
+          {PERIODOS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                // Al pasar a Personalizado, arranca con las fechas del período que se veía
+                if (p.id === "personalizado" && !customFrom && !customTo && rango) {
+                  setCustomFrom(rango.from);
+                  setCustomTo(rango.to);
+                }
+                setPeriodo(p.id);
+              }}
+              aria-pressed={periodo === p.id}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                periodo === p.id
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        {periodo === "personalizado" && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="block px-1 text-[11px] uppercase tracking-wider text-muted-foreground">Desde</span>
+              <Input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="text-sm" />
+            </label>
+            <label className="space-y-1">
+              <span className="block px-1 text-[11px] uppercase tracking-wider text-muted-foreground">Hasta</span>
+              <Input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="text-sm" />
+            </label>
+          </div>
+        )}
       </div>
 
       {/* Totals */}
       <p className="text-center text-[11px] text-muted-foreground">
-        {from || to
+        {periodo !== "personalizado"
+          ? `Totales de ${nombreDePeriodo(periodo)}`
+          : from || to
           ? `Totales ${from ? `desde ${fmtDate(from)}` : ""}${from && to ? " " : ""}${to ? `hasta ${fmtDate(to)}` : ""}`
-          : "Totales de todo el historial. Usá Desde y Hasta para ver un período."}
+          : "Elegí Desde y Hasta para ver un período. Por ahora, todo el historial."}
       </p>
       <div className="grid grid-cols-3 gap-2 text-center">
         <Stat label="Ingresos" value={fmtMoney(totals.i)} className="text-income" />
