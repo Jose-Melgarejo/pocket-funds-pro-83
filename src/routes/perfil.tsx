@@ -22,6 +22,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Plus, Pencil, Trash2, ChevronDown, ChevronUp, LogOut, User, KeyRound, Wallet, Tag, Sun, Moon, Monitor, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/theme-context";
+import { InstallHint } from "@/components/InstallHint";
 
 export const Route = createFileRoute("/perfil")({ component: PerfilPage });
 
@@ -660,6 +661,7 @@ function PerfilPage() {
   return (
     <div className="space-y-6 pb-4">
       <UserCard />
+      <InstallHint permanent />
       <AppearanceSection />
       <EntitiesSection />
     </div>
