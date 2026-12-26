@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { InstallHint } from "@/components/InstallHint";
 
 export const Route = createFileRoute("/login")({ component: LoginPage });
 
@@ -233,6 +234,8 @@ function LoginPage() {
             )}
           </p>
         )}
+
+        <InstallHint />
       </div>
     </div>
   );

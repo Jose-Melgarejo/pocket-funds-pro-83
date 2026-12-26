@@ -9,6 +9,7 @@ import {
 import { useEntity } from "@/lib/entity-context";
 import { ArrowDownCircle, ArrowUpCircle, Plus, TrendingUp, TrendingDown, Wallet, ArrowRightLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { InstallHint } from "@/components/InstallHint";
 
 export const Route = createFileRoute("/")({ component: Dashboard });
 
@@ -54,6 +55,8 @@ function Dashboard() {
 
   return (
     <div className="space-y-5">
+      <InstallHint />
+
       {/* Balance card */}
       <section
         className="rounded-2xl p-5 text-white shadow-[var(--shadow-card)]"
